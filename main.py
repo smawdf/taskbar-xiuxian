@@ -322,7 +322,7 @@ class TaskbarBar(QWidget):
         rect = self.taskbar_rect()
         if not rect:
             return
-        margin = 8
+        margin = 0
         taskbar_width, taskbar_height = rect.right - rect.left, rect.bottom - rect.top
         if taskbar_width >= taskbar_height:
             available = max(0, taskbar_width - self.width() - margin * 2)
@@ -373,7 +373,7 @@ class TaskbarBar(QWidget):
         current = event.globalPosition().toPoint()
         horizontal = rect.right - rect.left >= rect.bottom - rect.top
         delta = current.x() - self.drag_start_global.x() if horizontal else current.y() - self.drag_start_global.y()
-        margin = 8
+        margin = 0
         if horizontal:
             available = max(0, rect.right - rect.left - self.width() - margin * 2)
             new_position = max(rect.left + margin, min(rect.right - self.width() - margin, self.drag_origin + delta))
