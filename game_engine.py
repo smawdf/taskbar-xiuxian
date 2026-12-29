@@ -59,6 +59,7 @@ class GameEngine:
         self.save_path = save_path
         self.state = self._load()
         self.log: list[str] = []
+        self.last_practice_at = 0.0
         self.apply_offline_progress()
 
     def _load(self) -> GameState:
@@ -84,6 +85,11 @@ class GameEngine:
     @property
     def click_power(self) -> int:
         return max(1, int((4 + self.state.technique_level * 2 + self.state.weapon_level) * self.sect_bonus["click"]))
+
+    @property
+    def next_practice_gain(self) -> int:
+        combo = self.state.combo + 1 if time.time() - self.last_practice_at < 1.0 else 1
+        return max(1, int(self.click_power * min(2.5, 1 + combo * 0.08)))
 
     @property
     def idle_rate(self) -> float:
@@ -123,11 +129,12 @@ class GameEngine:
 
     def practice(self) -> int:
         now = time.time()
-        if now - self.state.last_seen < 1.0:
+        if now - self.last_practice_at < 1.0:
             self.state.combo += 1
         else:
             self.state.combo = 1
         self.state.last_seen = now
+        self.last_practice_at = now
         self.state.manual_clicks += 1
         self.state.best_combo = max(self.state.best_combo, self.state.combo)
         combo_bonus = min(2.5, 1 + self.state.combo * 0.08)
