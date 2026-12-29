@@ -1,8 +1,8 @@
 # 任务栏修仙录
 
-一个直接显示在 Windows 任务栏上的武侠修仙放置点击游戏。
+一个常驻 Windows 任务栏上方的中文武侠修仙放置点击游戏。
 
-任务栏里会持续显示境界、修为、灵气和运功按钮。点击运功可以叠加连击，自动修炼会持续增长修为。点击“详情”可以进入完整养成面板，处理功法、炼体、洞府、兵器、门派和江湖探索。
+修仙条使用黑色文字，左侧的像素人物会盘腿打坐，并播放轻微的灵气动画。点击“运功”文字可以叠加连击，自动修炼会持续增长修为。点击“总览”可以进入养成面板，处理功法、炼体、洞府、兵器、门派和江湖探索。常驻条上的操作均为无边框文字。
 
 ## 游戏内容
 
@@ -14,13 +14,15 @@
 - 丹药和灵石资源
 - 江湖探索和随机奖励
 - 本地存档，关闭程序后保留进度
-- Windows 任务栏常驻显示，详情面板按需打开
+- Windows 任务栏上方常驻显示，总览面板按需打开
 
 ## 运行
 
-下载 Release 中的 `TaskbarXiuxian-windows-x64.zip`，解压后运行 `TaskbarXiuxian.exe`。
+下载 [最新便携版](https://github.com/smawdf/taskbar-xiuxian/releases/latest/download/TaskbarXiuxian-portable-windows-x64.zip)，解压后运行 `TaskbarXiuxian.exe`。无需安装、Python 或管理员权限。
 
-程序会显示在真实 Windows 任务栏中。右键任务栏区域可以打开修炼面板或退出游戏。存档位于 `%APPDATA%\TaskbarXiuxian\save.json`。
+人物和修仙条显示在任务栏上方。点击“位置”可实时调整横向位置，0% 对齐屏幕左边，100% 对齐右边。也可以填写像素数或拖动左侧的拖动柄。点击“保存位置”后，下次启动会恢复位置，点击“取消”会恢复调整前的位置。
+
+右键修仙条或系统托盘图标可以打开总览、调整位置或退出。存档位于 `%APPDATA%\TaskbarXiuxian\save.json`，位置设置位于同目录的 `settings.json`。升级前退出旧版，解压新版后运行，已有进度会继续使用。
 
 ## 从源码运行
 
@@ -32,10 +34,12 @@ python main.py
 ## 打包
 
 ```powershell
-./build.ps1
+./build.ps1 -InstallDependencies
 ```
 
-当前版本优先支持 Windows 10 和 Windows 11 的底部任务栏，后续会补充侧边任务栏和多显示器定位。
+生成的便携包位于 `release/TaskbarXiuxian-portable-windows-x64.zip`，其中包含程序和中文使用说明 `README.txt`。
+
+当前版本支持 Windows 10 和 Windows 11 x64，主要适配主显示器的底部任务栏。侧边任务栏、多显示器切换和任务栏自动隐藏尚未完成实机验证。
 
 ## 当前便携版界面
 

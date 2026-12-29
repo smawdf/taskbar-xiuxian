@@ -97,7 +97,7 @@ class MeditatingSprite(QWidget):
         robe = QColor("#486b60")
         gold = QColor("#b78331")
         glow = QColor("#c7a24c")
-        x = 10
+        x = 6
         painter.fillRect(x + 8, 3, 12, 4, dark)
         painter.fillRect(x + 5, 7, 18, 11, skin)
         painter.fillRect(x + 5, 7, 18, 3, dark)

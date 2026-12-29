@@ -15,7 +15,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Portable executable build failed.' }
 New-Item -ItemType Directory -Force -Path release, portable | Out-Null
 Copy-Item -Force dist/TaskbarXiuxian.exe portable/TaskbarXiuxian.exe
 $instructions = Join-Path $projectRoot (([char]0x4f7f) + ([char]0x7528) + ([char]0x8bf4) + ([char]0x660e) + '.txt')
-Copy-Item -LiteralPath $instructions -Destination portable -Force
+$portableInstructions = Join-Path $projectRoot 'portable/README.txt'
+Copy-Item -LiteralPath $instructions -Destination $portableInstructions -Force
 $archive = Join-Path $projectRoot 'release/TaskbarXiuxian-portable-windows-x64.zip'
-Compress-Archive -Path portable/TaskbarXiuxian.exe, (Join-Path portable (Split-Path $instructions -Leaf)) -DestinationPath $archive -Force
+Compress-Archive -Path portable/TaskbarXiuxian.exe, $portableInstructions -DestinationPath $archive -Force
 Write-Host "Built $archive"

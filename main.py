@@ -291,7 +291,7 @@ class XiuxianApplication(QApplication):
     def __init__(self, args: list[str]):
         super().__init__(args)
         self.setApplicationName("任务栏修仙录")
-        self.setApplicationVersion("0.1.4")
+        self.setApplicationVersion("0.1.5")
         self.setQuitOnLastWindowClosed(False)
         save_path = Path(os.environ.get("APPDATA", str(Path.home()))) / "TaskbarXiuxian" / "save.json"
         settings_path = save_path.with_name("settings.json")
