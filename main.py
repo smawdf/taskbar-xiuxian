@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import ctypes
+import json
 import os
 import sys
 from ctypes import wintypes
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QTimer, Qt
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QColor, QFont, QIcon, QMouseEvent, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
+    QDialogButtonBox,
     QFrame,
     QGridLayout,
     QGroupBox,
@@ -20,6 +22,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QProgressBar,
+    QSlider,
     QSystemTrayIcon,
     QTabWidget,
     QTextEdit,
@@ -213,10 +216,59 @@ class GamePanel(QDialog):
         self.breakthrough_button.setEnabled(state.cultivation >= self.engine.max_cultivation)
 
 
+class PositionDialog(QDialog):
+    def __init__(self, ratio: float, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("任务栏位置")
+        self.setMinimumWidth(360)
+        self.setStyleSheet(
+            """
+            QDialog { background: #111a1b; color: #eee8d5; }
+            QLabel { color: #eee8d5; }
+            QSlider::groove:horizontal { height: 6px; background: #35514b; border-radius: 3px; }
+            QSlider::handle:horizontal { width: 16px; margin: -5px 0; background: #d6a84f; border-radius: 8px; }
+            QDialogButtonBox QPushButton { background: #234b43; color: #f6e7bd; border: 1px solid #43766a; border-radius: 6px; padding: 6px 14px; }
+            """
+        )
+        layout = QVBoxLayout(self)
+        description = QLabel("拖动滑块选择横向位置，也可以直接拖动任务栏上的修仙条。")
+        description.setWordWrap(True)
+        layout.addWidget(description)
+
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(0, 100)
+        self.slider.setValue(round(max(0.0, min(1.0, ratio)) * 100))
+        layout.addWidget(self.slider)
+
+        labels = QHBoxLayout()
+        labels.addWidget(QLabel("左侧"))
+        labels.addStretch()
+        self.value_label = QLabel()
+        labels.addWidget(self.value_label)
+        labels.addStretch()
+        labels.addWidget(QLabel("右侧"))
+        layout.addLayout(labels)
+        self.slider.valueChanged.connect(lambda value: self.value_label.setText(f"{value}%"))
+        self.value_label.setText(f"{self.slider.value()}%")
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    @property
+    def ratio(self) -> float:
+        return self.slider.value() / 100.0
+
+
 class TaskbarBar(QWidget):
-    def __init__(self, engine: GameEngine):
+    def __init__(self, engine: GameEngine, settings_path: Path):
         super().__init__()
         self.engine = engine
+        self.settings_path = settings_path
+        self.position_ratio = self.load_position_ratio()
+        self.drag_start_global: QPoint | None = None
+        self.drag_origin = 0
         self.panel: GamePanel | None = None
         self.setWindowTitle("任务栏修仙录")
         self.setWindowIcon(create_icon())
@@ -244,20 +296,100 @@ class TaskbarBar(QWidget):
         self.reposition()
         self.show()
 
-    def reposition(self) -> None:
+    def load_position_ratio(self) -> float:
+        try:
+            data = json.loads(self.settings_path.read_text(encoding="utf-8-sig"))
+            return max(0.0, min(1.0, float(data.get("position_ratio", 0.5))))
+        except (OSError, ValueError, TypeError):
+            return 0.5
+
+    def save_position_ratio(self) -> None:
+        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+        self.settings_path.write_text(
+            json.dumps({"position_ratio": round(self.position_ratio, 4)}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+    def taskbar_rect(self) -> wintypes.RECT | None:
         user32 = ctypes.windll.user32
         taskbar = user32.FindWindowW("Shell_TrayWnd", None)
         rect = wintypes.RECT()
         if taskbar and user32.GetWindowRect(taskbar, ctypes.byref(rect)):
-            width, height = self.width(), self.height()
-            taskbar_width, taskbar_height = rect.right - rect.left, rect.bottom - rect.top
-            if taskbar_height <= 100:
-                x = rect.left + max(0, (taskbar_width - width) // 2)
-                y = rect.top + max(0, (taskbar_height - height) // 2)
-            else:
-                x = rect.left + max(0, (taskbar_width - width) // 2)
-                y = rect.top + max(0, (taskbar_height - height) // 2)
-            self.move(x, y)
+            return rect
+        return None
+
+    def reposition(self) -> None:
+        rect = self.taskbar_rect()
+        if not rect:
+            return
+        margin = 8
+        taskbar_width, taskbar_height = rect.right - rect.left, rect.bottom - rect.top
+        if taskbar_width >= taskbar_height:
+            available = max(0, taskbar_width - self.width() - margin * 2)
+            x = rect.left + margin + round(available * self.position_ratio)
+            y = rect.top + max(0, (taskbar_height - self.height()) // 2)
+        else:
+            available = max(0, taskbar_height - self.height() - margin * 2)
+            x = rect.left + max(0, (taskbar_width - self.width()) // 2)
+            y = rect.top + margin + round(available * self.position_ratio)
+        self.move(x, y)
+
+    def set_position_ratio(self, ratio: float) -> None:
+        self.position_ratio = max(0.0, min(1.0, ratio))
+        self.save_position_ratio()
+        self.reposition()
+
+    def show_position_dialog(self) -> None:
+        dialog = PositionDialog(self.position_ratio, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.set_position_ratio(dialog.ratio)
+
+    def position_menu(self, menu: QMenu) -> None:
+        submenu = menu.addMenu("任务栏位置")
+        for label, ratio in (("靠左", 0.0), ("居中", 0.5), ("靠右", 1.0)):
+            action = submenu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(abs(self.position_ratio - ratio) < 0.01)
+            action.triggered.connect(lambda _checked=False, value=ratio: self.set_position_ratio(value))
+        submenu.addSeparator()
+        submenu.addAction("精确调整...", self.show_position_dialog)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.drag_start_global = event.globalPosition().toPoint()
+            rect = self.taskbar_rect()
+            if rect:
+                horizontal = rect.right - rect.left >= rect.bottom - rect.top
+                self.drag_origin = self.x() if horizontal else self.y()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self.drag_start_global is None or not (event.buttons() & Qt.MouseButton.LeftButton):
+            super().mouseMoveEvent(event)
+            return
+        rect = self.taskbar_rect()
+        if not rect:
+            return
+        current = event.globalPosition().toPoint()
+        horizontal = rect.right - rect.left >= rect.bottom - rect.top
+        delta = current.x() - self.drag_start_global.x() if horizontal else current.y() - self.drag_start_global.y()
+        margin = 8
+        if horizontal:
+            available = max(0, rect.right - rect.left - self.width() - margin * 2)
+            new_position = max(rect.left + margin, min(rect.right - self.width() - margin, self.drag_origin + delta))
+            self.position_ratio = 0.0 if available == 0 else (new_position - rect.left - margin) / available
+            self.move(new_position, self.y())
+        else:
+            available = max(0, rect.bottom - rect.top - self.height() - margin * 2)
+            new_position = max(rect.top + margin, min(rect.bottom - self.height() - margin, self.drag_origin + delta))
+            self.position_ratio = 0.0 if available == 0 else (new_position - rect.top - margin) / available
+            self.move(self.x(), new_position)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.drag_start_global is not None:
+            self.save_position_ratio()
+        self.drag_start_global = None
+        super().mouseReleaseEvent(event)
 
     def practice(self) -> None:
         gain = self.engine.practice()
@@ -288,6 +420,8 @@ class TaskbarBar(QWidget):
 
     def show_menu(self, position: QPoint) -> None:
         menu = QMenu(self)
+        self.position_menu(menu)
+        menu.addAction("重新定位到任务栏", self.reposition)
         menu.addAction("打开修炼面板", self.show_panel)
         menu.addAction("开始探索", self.start_explore)
         menu.addSeparator()
@@ -311,10 +445,12 @@ class XiuxianApplication(QApplication):
         self.setApplicationName("任务栏修仙录")
         self.setQuitOnLastWindowClosed(False)
         save_path = Path(os.environ.get("APPDATA", str(Path.home()))) / "TaskbarXiuxian" / "save.json"
+        settings_path = save_path.with_name("settings.json")
         self.engine = GameEngine(save_path)
-        self.bar = TaskbarBar(self.engine)
+        self.bar = TaskbarBar(self.engine, settings_path)
         self.tray_icon = QSystemTrayIcon(create_icon(), self)
         tray_menu = QMenu()
+        self.bar.position_menu(tray_menu)
         tray_menu.addAction("打开修炼面板", self.bar.show_panel)
         tray_menu.addAction("重新定位任务栏", self.bar.reposition)
         tray_menu.addSeparator()
