@@ -5,3 +5,8 @@ build/
 dist/
 release/
 *.spec
+portable/
+artifacts/
+verify-*/
+*-release-notes.md
+release-notes.md
